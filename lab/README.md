@@ -1,26 +1,51 @@
-# Lab
+# lab
 
-A sandbox VM where Claude has full root and nothing real: no secrets, no real data,
-no route to the LAN, the host machine or the tailnet. Only the internet.
+Incus VM `lab`, the sandbox where Claude Code runs with root. It is on an
+Incus-managed bridge (gateway `10.77.0.1`, VM `10.77.0.50`) behind the home router
+`192.168.1.1`.
 
-Works on any Ubuntu-based machine (Ubuntu 24.04, Mint 22, ...).
+## Security model
 
-    lab/create.sh         build everything from nothing (host setup, VM, rule check)
-    lab/reset.sh          back to clean in ~30 s (saves Claude's branches first)
-    lab/push.sh <name>    send ~/projects/<name> into the lab
-    ssh lab               get in
+- The VM boundary (KVM) is the main isolation. There are no host folders shared
+  into the VM.
+- The VM cannot reach the home LAN (`192.168.1.0/24`) or other private ranges,
+  and it can reach the host only for DNS and DHCP.
+- **Egress allowlist** (migration 001): the VM can reach only the domains in
+  [`egress/allowlist.txt`](egress/allowlist.txt), plus their subdomains.
 
-Get Claude's work back: `git fetch lab` in the project, review, merge.
+## Migrations
 
-## Why it's safe
+Migrations are run **on the host**, change a running setup in place (no VM
+rebuild), and are safe to rerun.
 
-The rules are part of Incus's own configuration, not a script that runs at boot:
+| # | Script | What it does |
+|---|--------|--------------|
+| 001 | [`migrations/001-egress-allowlist.sh`](migrations/001-egress-allowlist.sh) | Domain allowlist for VM egress: dnsmasq `nftset=` plus nft table `inet lab_egress`, persisted by `lab-egress.service` |
 
-- Network `labbr` carries the ACL `lab`: internet allowed, private ranges rejected,
-  SSH in only from the host. Anything not allowed is rejected.
-- Profile `lab` is the VM's only profile, so `labbr` is its only network,
-  with MAC and IPv4 anti-spoofing on.
-- `create.sh` proves it from inside the VM and stops the VM if any check fails.
+### Workflow
 
-`host/` prepares the machine (Incus, the network, rules and profile, a Docker setting).
-create.sh runs it for you; `lab/host/check.sh` shows ✅ / ❌ if something seems off.
+```sh
+# inside the VM: edit, commit
+vim lab/egress/allowlist.txt && git commit -am "lab: allow example.org"
+
+# on the host: pull, then preview and apply
+git pull
+sudo lab/migrations/001-egress-allowlist.sh --dry-run
+sudo lab/migrations/001-egress-allowlist.sh
+sudo lab/migrations/001-egress-allowlist.sh --status
+```
+
+Emergency off switch: `sudo nft delete table inet lab_egress` (lasts until the
+next reboot), or `--rollback` to remove it permanently.
+
+### How the allowlist works
+
+Incus' dnsmasq, the VM's only DNS server, adds the IPs it resolves for
+allowlisted domains to nftables sets. A forward-chain filter then lets the VM
+reach only those IPs (tcp 22/80/443, udp 123/443). IP allowlists alone can't
+work for GitHub, npm, PyPI or Docker Hub, because they sit behind CDNs whose
+IPs change.
+
+Known limits: DNS queries themselves still leave the VM, so small amounts of
+data could be tunnelled over DNS. Allowlisted sites that host user content
+(GitHub, Docker Hub) can still receive data.

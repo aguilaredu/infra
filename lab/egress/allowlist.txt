@@ -1,0 +1,49 @@
+# Egress allowlist for the `lab` Incus VM.
+#
+# One domain per line. A domain also matches ALL of its subdomains
+# (github.com covers api.github.com, codeload.github.com, ...).
+# Blank lines and lines starting with # are ignored.
+#
+# After editing: pull on the host and rerun lab/migrations/001-egress-allowlist.sh.
+#
+# Keep it tight. Every domain here is a place where a prompt-injected agent can
+# send data. Domains that host user content (github.com, storage.googleapis.com,
+# docker.io) are exfiltration channels by nature: allow them only when needed.
+
+# --- Claude / Anthropic (required: Claude Code runs inside the VM) ------------
+anthropic.com
+claude.ai
+claude.com
+
+# --- GitHub (git clone/push, release downloads, gh CLI, container registry) ---
+github.com
+githubusercontent.com
+githubassets.com
+ghcr.io
+
+# --- Ubuntu packages + time sync (apt, security updates, NTP) ----------------
+ubuntu.com
+launchpadcontent.net
+
+# --- Language package registries ----------------------------------------------
+npmjs.org
+yarnpkg.com
+nodejs.org
+pypi.org
+pythonhosted.org
+
+# --- Docker (Docker Hub pulls, apt repo for docker-ce) ------------------------
+docker.io
+docker.com
+
+# --- Optional: uncomment when needed ------------------------------------------
+# Go modules
+# golang.org
+# go.dev
+# Rust
+# crates.io
+# rust-lang.org
+# Claude Code legacy self-update bucket (any GCS bucket becomes reachable!)
+# storage.googleapis.com
+# Claude Code error reporting
+# sentry.io
