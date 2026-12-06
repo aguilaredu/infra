@@ -1,0 +1,18 @@
+description: The lab VM. Its only network is labbr (internet only, enforced by the "lab" ACL).
+config:
+  limits.cpu: "4"
+  limits.memory: 8GiB
+  boot.autostart: "false"
+devices:
+  root:
+    type: disk
+    path: /
+    pool: default
+    size: 80GiB
+  eth0:
+    type: nic
+    name: eth0
+    network: labbr
+    ipv4.address: 10.77.0.50
+    security.mac_filtering: "true"
+    security.ipv4_filtering: "true"

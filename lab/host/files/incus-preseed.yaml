@@ -1,0 +1,7 @@
+# Incus first-time setup on a fresh machine (used by steps/10-incus.sh).
+# Only the storage pool: the lab brings its own network and profile.
+storage_pools:
+- name: default
+  driver: btrfs
+  config:
+    size: 120GiB

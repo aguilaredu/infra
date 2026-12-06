@@ -1,0 +1,17 @@
+description: Lab VMs may reach the internet, nothing private
+# Incus checks reject rules before allow rules, so private ranges are always refused.
+egress:
+- action: reject
+  description: LAN, this machine, the tailnet, link-local
+  destination: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10,169.254.0.0/16
+  state: enabled
+- action: allow
+  description: everything else (the internet)
+  state: enabled
+ingress:
+- action: allow
+  description: SSH from this machine only
+  source: 10.77.0.1/32
+  protocol: tcp
+  destination_port: "22"
+  state: enabled

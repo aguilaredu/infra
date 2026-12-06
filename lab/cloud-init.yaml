@@ -1,0 +1,25 @@
+#cloud-config
+# What's inside the lab VM. Generic on purpose: each project brings its own setup.sh.
+# __SSH_KEY__ is filled in by create.sh.
+users:
+  - name: dev
+    shell: /bin/bash
+    groups: [sudo]
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    ssh_authorized_keys:
+      - __SSH_KEY__
+package_update: true
+packages:
+  - openssh-server
+  - git
+  - curl
+  - ca-certificates
+  - build-essential
+  - iputils-ping
+  - docker.io
+  - docker-compose-v2
+runcmd:
+  - usermod -aG docker dev
+  - systemctl enable --now ssh
+  # Claude Code's native installer. If this URL ever changes, fix it here.
+  - su - dev -c 'curl -fsSL https://claude.ai/install.sh | bash'
