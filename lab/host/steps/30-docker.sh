@@ -1,7 +1,8 @@
 #!/bin/sh
-# Docker drops forwarded traffic by default, which cuts lab VMs off the internet.
-# Docker's own setting "ip-forward-no-drop" stops that. Skipped if Docker isn't installed.
-# This is about connectivity, not security: the lab's rules don't depend on it.
+# Docker drops forwarded traffic by default, which cuts lab-gw (on incusbr0) off the
+# internet. Docker's own setting "ip-forward-no-drop" stops that. Skipped if Docker
+# isn't installed. Connectivity only, not security: the lab's containment doesn't
+# depend on it (the host never sees labnet traffic).
 set -e
 command -v docker >/dev/null || exit 0
 CONF=/etc/docker/daemon.json

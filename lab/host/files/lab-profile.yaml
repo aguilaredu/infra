@@ -1,4 +1,4 @@
-description: The lab VM. Its only network is labbr (internet only, enforced by the "lab" ACL).
+description: The lab VM. Its only NIC is on labnet, where the only other member is lab-gw.
 config:
   limits.cpu: "4"
   limits.memory: 8GiB
@@ -9,10 +9,15 @@ devices:
     path: /
     pool: default
     size: 80GiB
+  # labnet is a dummy interface used only as the parent of macvlan NICs (bridge mode).
+  # macvlan siblings reach each other, but the host never sees their traffic, so it
+  # can't route it or answer it, whatever its firewall or sysctls say. If labnet is
+  # missing, Incus refuses to start the VM. Fixed MAC: network-config.yaml matches it.
+  # (security.mac_filtering/ipv4_filtering only exist for bridged NICs; lab-gw's
+  # firewall accepts nothing on labnet except from 10.77.0.50.)
   eth0:
     type: nic
+    nictype: macvlan
+    parent: labnet
+    hwaddr: "00:16:3e:77:00:50"
     name: eth0
-    network: labbr
-    ipv4.address: 10.77.0.50
-    security.mac_filtering: "true"
-    security.ipv4_filtering: "true"

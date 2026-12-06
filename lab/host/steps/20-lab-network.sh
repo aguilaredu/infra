@@ -1,27 +1,45 @@
 #!/bin/sh
-# The lab's network, rules and profile, stored in Incus's own configuration.
-# Incus enforces them whenever the network exists. Nothing runs at boot. Safe to re-run.
+# The lab's networks and profiles, all Incus objects plus one dummy interface.
+# No host firewall rules, nothing that runs at boot. Safe to re-run.
+#
+#   lab ──labnet (macvlan on a dummy, host not on it)── lab-gw ──incusbr0 (NAT)── internet
 set -e
 cd "$(dirname "$0")/.."
 
-# Rules: internet yes, anything private no, SSH in only from this machine
-incus network acl show lab >/dev/null 2>&1 || incus network acl create lab
-incus network acl edit lab < files/lab-acl.yaml
+# The gateway's own internet: Incus's default NAT bridge
+incus network show incusbr0 >/dev/null 2>&1 || incus network create incusbr0
 
-# Network: its own bridge, NAT to the internet, no IPv6, rules attached
-incus network show labbr >/dev/null 2>&1 ||
-  incus network create labbr ipv4.address=10.77.0.1/24 ipv4.nat=true ipv6.address=none
-incus network set labbr security.acls=lab
-incus network set labbr security.acls.default.egress.action=reject
-incus network set labbr security.acls.default.ingress.action=reject
+# labnet: a dummy interface that only parents the lab's and lab-gw's macvlan NICs.
+# Not persistent on purpose (lab/start.sh recreates it after a reboot): without it
+# Incus refuses to start lab or lab-gw, so a missing labnet fails closed.
+if ! ip link show labnet >/dev/null 2>&1; then
+  sudo ip link add labnet type dummy
+  sudo sysctl -qw net.ipv6.conf.labnet.disable_ipv6=1
+  sudo ip link set labnet up
+fi
 
-# Profile: what a lab VM is. Its only NIC is on labbr, with anti-spoofing on.
-incus profile show lab >/dev/null 2>&1 || incus profile create lab
-incus profile edit lab < files/lab-profile.yaml
+# Profiles: what the lab VM and its gateway are
+for p in lab lab-gw; do
+  incus profile show $p >/dev/null 2>&1 || incus profile create $p
+  incus profile edit $p < files/$p-profile.yaml
+done
 
-# Clean up the old boot-time approach, if it was ever installed
+# Clean up earlier designs, if they were ever installed:
+# the labbr bridge and its ACL (lab/create.sh deletes the old VM first) ...
+incus network show labbr >/dev/null 2>&1 && incus network delete labbr
+incus network acl show lab >/dev/null 2>&1 && incus network acl delete lab
+# ... the host-side allowlist firewall and its boot service ...
+if [ -f /etc/systemd/system/lab-egress.service ]; then
+  sudo systemctl disable --now lab-egress.service
+  sudo rm -f /etc/systemd/system/lab-egress.service
+  sudo systemctl daemon-reload
+fi
+sudo rm -rf /etc/lab-egress
+sudo nft delete table inet lab_egress 2>/dev/null || true
+# ... and the first boot-time fence
 if [ -f /etc/systemd/system/labnet.service ]; then
   sudo systemctl disable --now labnet.service
   sudo rm -f /etc/systemd/system/labnet.service /usr/local/sbin/labnet.sh
   sudo nft delete table inet labfence 2>/dev/null || true
 fi
+true

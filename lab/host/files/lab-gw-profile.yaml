@@ -1,0 +1,25 @@
+description: lab-gw, the lab's only way out. Squid + DNS allowlist, IP forwarding off (see lab/gateway/).
+config:
+  limits.cpu: "1"
+  limits.memory: 512MiB
+  boot.autostart: "false"
+  # The gateway's firewall redirects to Squid (nat) and tracks connections. An
+  # unprivileged container can't load kernel modules itself, so Incus does at start.
+  linux.kernel_modules: nf_tables,nf_conntrack,nf_nat,nft_chain_nat,nft_redir,nft_ct
+devices:
+  root:
+    type: disk
+    path: /
+    pool: default
+  # Its own internet: Incus's default NAT bridge.
+  eth0:
+    type: nic
+    name: eth0
+    network: incusbr0
+  # The lab side: same macvlan setup as the lab's NIC (lab-profile.yaml).
+  eth1:
+    type: nic
+    nictype: macvlan
+    parent: labnet
+    hwaddr: "00:16:3e:77:00:01"
+    name: eth1

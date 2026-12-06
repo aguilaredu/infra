@@ -16,6 +16,8 @@ packages:
   - ca-certificates
   - build-essential
   - iputils-ping
+  - netcat-openbsd   # ssh from the laptop arrives through "incus exec lab -- nc localhost 22"
+  - bind9-dnsutils   # dig, used by lab-check.sh
   - docker.io
   - docker-compose-v2
 runcmd:

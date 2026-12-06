@@ -1,59 +1,84 @@
 # lab
 
-Incus VM `lab`, the sandbox where Claude Code runs with root. It is on an
-Incus-managed bridge (gateway `10.77.0.1`, VM `10.77.0.50`) behind the home router
-`192.168.1.1`.
+The sandbox where Claude Code runs with root: an Incus VM `lab` that can reach the
+internet only through its own gateway container `lab-gw`, and only to allowlisted
+domains over HTTP/HTTPS.
 
 ## Daily use
 
 ```sh
-lab/create.sh            # build from scratch (also after changing host/ or vm-claude.md)
+lab/create.sh            # build from scratch (also after changing host/, gateway/ profiles, CLAUDE.md)
+lab/start.sh             # bring it up after a reboot (nothing starts at boot)
 lab/push.sh <project>    # send ~/projects/<project> into the lab
 ssh lab                  # work there; Zed: open remote ssh://lab
 git fetch lab            # (in the project) pull Claude's branches out
 lab/reset.sh             # fetch branches, back to the clean snapshot (~30s)
+lab/status.sh            # is it contained right now? (read-only)
 ```
 
-Site blocked? Add it to `host/files/egress-allowlist.txt`, run `lab/host/setup.sh`.
-Claude in the VM reads [`vm-claude.md`](vm-claude.md) as `~/.claude/CLAUDE.md`.
+Site blocked? Add it to [`gateway/allowlist.txt`](gateway/allowlist.txt), run
+`lab/gateway/apply.sh`. Claude in the VM reads [`CLAUDE.md`](CLAUDE.md) as
+`~/.claude/CLAUDE.md`.
 
-## Security model
+## Design: contained by layout
 
-- The VM boundary (KVM) is the main isolation. There are no host folders shared
-  into the VM.
-- The VM cannot reach the home LAN (`192.168.1.0/24`) or other private ranges,
-  and it can reach the host only for DNS and DHCP.
-- **Egress allowlist** ([`host/steps/40-egress.sh`](host/steps/40-egress.sh)):
-  the VM can reach only the domains in
-  [`host/files/egress-allowlist.txt`](host/files/egress-allowlist.txt), plus
-  their subdomains. `create.sh` applies it (through `host/setup.sh`) before the VM
-  is built, and `lab-check.sh` fails if a non-allowlisted site is reachable.
+```
+lab VM ──labnet── lab-gw container ──incusbr0 (Incus NAT)── internet
+10.77.0.50        10.77.0.1
+```
+
+- **labnet** is a `dummy` interface on the host used only as the parent of two
+  macvlan NICs (lab's and lab-gw's eth1). macvlan siblings talk to each other, but
+  their traffic never enters the host's network stack: the host can't route it or
+  answer it, whatever its firewall, `ip_forward` or `rp_filter` say. It has no
+  address. It isn't persistent: `start.sh` creates it.
+- **lab-gw** has IP forwarding **off**. Its own nftables (in its own network
+  namespace) hands the lab's TCP 80/443 to Squid, and only for IPs that its dnsmasq
+  resolved from allowlisted names. Everything else from the lab is dropped, except DNS
+  to the gateway.
+  - Squid passes allowlisted names (TLS SNI or `Host`), without decrypting anything,
+    and refuses private destinations.
+  - dnsmasq answers NXDOMAIN for every name that isn't allowlisted.
+  - The gateway itself may contact nothing private except Incus's DNS and DHCP.
+- **SSH** from the laptop goes through Incus (`incus exec lab -- nc localhost 22`),
+  not the network. git, scp, `ssh -L` and Zed work through it.
+- **On the host** there are only Incus objects (incusbr0, two profiles, the
+  instances) and the dummy interface: no firewall rules, no boot or timer services.
+
+### Why it fails closed
+
+| If this breaks… | the lab… |
+|---|---|
+| labnet missing (e.g. after reboot) | can't start: Incus refuses the NIC |
+| lab-gw stopped | has no network at all |
+| lab-gw's firewall lost | gets nothing: forwarding is off, nothing redirects to Squid |
+| Squid or dnsmasq down | no web, or no names |
+| host firewall flushed | nothing changes: the host never sees labnet traffic |
+
+Root in the lab can't change any of it: the gateway is another instance.
+
+`create.sh` proves it from inside the VM with [`lab-check.sh`](lab-check.sh) and
+stops the lab on any failure: allowlisted HTTPS works; other names (NXDOMAIN),
+plain HTTP, bare IPs, SSH, outside DNS, the router, the host, the gateway's uplink,
+the tailnet, traffic aimed at labnet's MAC and IPv6 neighbours all fail. The last
+result is in `~/.cache/lab-check.log`; `status.sh` shows it.
+
+### Known limits
+
+- DNS for allowlisted names reaches the internet, so a tiny amount of data could be
+  encoded into lookups of allowlisted domains.
+- Allowlisted sites that host user content (GitHub, Docker Hub, registries) can
+  still receive data. Keep tokens with write access out of the lab.
+- Only HTTP/HTTPS: no git over SSH, no ping, no UDP/QUIC (clients fall back to TCP).
 
 ## Changing the allowlist
 
-No VM rebuild needed; `host/setup.sh` is safe to rerun.
-
 ```sh
-# inside the VM: edit, commit
-vim lab/host/files/egress-allowlist.txt && git commit -am "lab: allow example.org"
-
-# on the host: pull and apply
-git pull
-lab/host/setup.sh
+# inside the lab (or anywhere): edit, commit
+vim lab/gateway/allowlist.txt && git commit -am "lab: allow example.org"
+# on the laptop: review, pull, apply (no rebuild)
+git pull && lab/gateway/apply.sh
 ```
 
-See what gets blocked: `journalctl -kf --grep lab-egress-drop`.
-Emergency off switch: `sudo nft delete table inet lab_egress` (lasts until the
-next reboot or the next `setup.sh`).
-
-## How the allowlist works
-
-Incus' dnsmasq, the VM's only DNS server, adds the IPs it resolves for
-allowlisted domains to nftables sets. A forward-chain filter then lets the VM
-reach only those IPs (tcp 22/80/443, udp 123/443). IP allowlists alone can't
-work for GitHub, npm, PyPI or Docker Hub, because they sit behind CDNs whose
-IPs change.
-
-Known limits: DNS queries themselves still leave the VM, so small amounts of
-data could be tunnelled over DNS. Allowlisted sites that host user content
-(GitHub, Docker Hub) can still receive data.
+See what gets refused: `incus exec lab-gw -- tail -f /var/log/squid/access.log`
+(`TCP_DENIED`, `NONE_NONE/409`, or a `CONNECT <ip>:443` that never becomes a tunnel).
