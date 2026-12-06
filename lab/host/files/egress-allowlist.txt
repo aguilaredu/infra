@@ -4,7 +4,7 @@
 # (github.com covers api.github.com, codeload.github.com, ...).
 # Blank lines and lines starting with # are ignored.
 #
-# After editing: pull on the host and rerun lab/migrations/001-egress-allowlist.sh.
+# After editing: pull on the host and run lab/host/setup.sh (no VM rebuild needed).
 #
 # Keep it tight. Every domain here is a place where a prompt-injected agent can
 # send data. Domains that host user content (github.com, storage.googleapis.com,
@@ -36,13 +36,22 @@ pythonhosted.org
 docker.io
 docker.com
 
+# --- Rust (rustup, cargo, crates) -------------------------------------------
+# crates.io covers static.crates.io and index.crates.io;
+# rust-lang.org covers static.rust-lang.org (rustup toolchains).
+crates.io
+rust-lang.org
+
+# --- Zed remote development (ssh://lab) ----------------------------------------
+# The VM downloads zed-remote-server from zed.dev, which redirects to GitHub releases.
+# Alternative without this entry: "upload_binary_over_ssh": true in Zed's ssh
+# connection settings makes the laptop download and upload it.
+zed.dev
+
 # --- Optional: uncomment when needed ------------------------------------------
 # Go modules
 # golang.org
 # go.dev
-# Rust
-# crates.io
-# rust-lang.org
 # Claude Code legacy self-update bucket (any GCS bucket becomes reachable!)
 # storage.googleapis.com
 # Claude Code error reporting

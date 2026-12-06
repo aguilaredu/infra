@@ -1,0 +1,15 @@
+[Unit]
+Description=Egress allowlist firewall for the lab VM (infra lab/host/files/lab-egress.nft)
+# nftables.service runs 'flush ruleset', so load after it, and before Incus
+# starts instances so the VM is never up without the filter.
+After=nftables.service
+Before=incus.service incus-startup.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/lab-egress/lab-egress.nft
+ExecStop=/usr/sbin/nft delete table inet lab_egress
+
+[Install]
+WantedBy=multi-user.target

@@ -50,6 +50,13 @@ say "installing software inside the VM (up to 20 min)"
 timeout 1200 incus exec lab -- cloud-init status --wait >/dev/null ||
   die "setup inside the VM failed or timed out (often network/VPN). Look: incus exec lab -- cloud-init status --long"
 
+say "installing Claude's lab instructions (~/.claude/CLAUDE.md)"
+incus exec lab -- su - dev -c 'mkdir -p ~/.claude'
+DEV_UID=$(incus exec lab -- id -u dev)
+DEV_GID=$(incus exec lab -- id -g dev)
+incus file push vm-claude.md lab/home/dev/.claude/CLAUDE.md \
+  --uid "$DEV_UID" --gid "$DEV_GID" --mode 0644
+
 # 6. Prove the rules from inside. A test web server on this machine must NOT be
 #    reachable from the VM. Fail = stop the VM and refuse to continue.
 say "checking the rules from inside the VM"
