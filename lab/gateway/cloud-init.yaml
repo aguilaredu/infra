@@ -1,0 +1,9 @@
+#cloud-config
+# lab-gw, the lab's gateway container. Only installs software; gateway/apply.sh
+# pushes the configuration (firewall, Squid, DNS, allowlist) afterwards.
+package_update: true
+packages:
+  - squid-openssl   # Squid built with OpenSSL: needed for ssl_bump peek/splice on SNI
+  - dnsmasq-base    # the binary only; lab-dns.service runs it with our config
+  - nftables
+  - openssl

@@ -1,0 +1,10 @@
+# lab-gw's network (Incus cloud-init.network-config).
+# eth0: incusbr0, the gateway's own internet (DHCP from Incus).
+# eth1: labnet, fixed address; the lab's gateway and DNS server. No IPv6 there.
+version: 2
+ethernets:
+  eth0:
+    dhcp4: true
+  eth1:
+    addresses: [10.77.0.1/24]
+    link-local: []

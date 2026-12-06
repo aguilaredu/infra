@@ -1,0 +1,60 @@
+# Domains the lab may reach (HTTP and HTTPS only). Used by Squid and dnsmasq in lab-gw.
+#
+#   .example.com   example.com and all its subdomains
+#   example.com    only example.com itself
+#
+# One entry per line. Lines starting with # are comments (no comments after an entry).
+# After editing: commit, then on the laptop run lab/gateway/apply.sh (no rebuild).
+#
+# Keep it tight. Every domain here is a place a prompt-injected agent can send data,
+# and sites that host user content (GitHub, Docker Hub, registries) are exfiltration
+# channels by nature.
+
+# --- Claude Code (code.claude.com/docs/en/network-config) -----------------------
+# api.anthropic.com (API, feature flags), claude.ai + claude.com + platform.claude.com
+# (login and OAuth token refresh), downloads.claude.ai (installer, auto-update).
+.anthropic.com
+.claude.ai
+.claude.com
+
+# --- Ubuntu packages (archive, security, ports) and PPAs ---------------------------
+.ubuntu.com
+.launchpadcontent.net
+
+# --- GitHub: HTTPS clone/push, API, release downloads, raw files, container registry
+.github.com
+.githubusercontent.com
+.githubassets.com
+.ghcr.io
+
+# --- npm / Node --------------------------------------------------------------------
+.npmjs.org
+.yarnpkg.com
+.nodejs.org
+
+# --- PyPI (index + files) ----------------------------------------------------------
+.pypi.org
+.pythonhosted.org
+
+# --- Rust: rustup toolchains (static.rust-lang.org), crates (index/static.crates.io)
+.rust-lang.org
+.crates.io
+
+# --- Docker Hub pulls (registry-1.docker.io, auth, production CDN) -------------------
+.docker.io
+.docker.com
+
+# --- Zed remote development: the VM downloads zed-remote-server from zed.dev,
+#     which redirects to GitHub releases. Alternative without this entry:
+#     "upload_binary_over_ssh": true in Zed's connection settings.
+.zed.dev
+
+# --- Optional: uncomment when needed ---------------------------------------------
+# Go modules
+# .golang.org
+# .go.dev
+# Claude Code telemetry / error reporting (optional, off with DISABLE_TELEMETRY)
+# http-intake.logs.us5.datadoghq.com
+# browser-intake-us5-datadoghq.com
+# Claude Code Remote Control / MCP proxy (hosts user content)
+# .claudeusercontent.com

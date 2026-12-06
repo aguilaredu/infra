@@ -1,0 +1,16 @@
+# The lab VM's network (Incus cloud-init.network-config). No DHCP on labnet:
+# a fixed address, with lab-gw as gateway and DNS server. No IPv6.
+# The MAC matches hwaddr in host/files/lab-profile.yaml.
+version: 2
+ethernets:
+  labnet:
+    match:
+      macaddress: "00:16:3e:77:00:50"
+    set-name: eth0
+    addresses: [10.77.0.50/24]
+    routes:
+      - to: default
+        via: 10.77.0.1
+    nameservers:
+      addresses: [10.77.0.1]
+    link-local: []

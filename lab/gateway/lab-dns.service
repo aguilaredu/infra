@@ -1,0 +1,11 @@
+[Unit]
+Description=DNS for the lab (allowlisted names only)
+After=network.target nftables.service
+Wants=nftables.service
+
+[Service]
+ExecStart=/usr/sbin/dnsmasq --keep-in-foreground --conf-file=/etc/lab-dns/dnsmasq.conf
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
